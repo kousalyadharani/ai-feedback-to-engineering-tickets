@@ -1,8 +1,94 @@
 import unittest
-from feedback_tickets import build_tickets
-class FeedbackTests(unittest.TestCase):
- def test_traceable_grouped_output(self):
-  ts=build_tickets([{"id":"1","text":"Login is slow"},{"id":"2","text":"Login is slow again"}]); self.assertEqual(ts[0]["source_ids"],["1","2"]); self.assertTrue(ts[0]["acceptance_criteria"])
- def test_rejects_missing_source(self):
-  with self.assertRaises(ValueError):build_tickets([{"text":"broken"}])
-if __name__=="__main__":unittest.main()
+import json
+import os
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from feedback_tickets import (
+    Category,
+    EvidenceQuote,
+    TicketBundle,
+    TicketDraft,
+    classify,
+    generate_tickets,
+    validate_bundle_against_sources,
+    validate_feedback,
+)
+from evaluate_feedback import score
+
+
+class FeedbackTicketTests(unittest.TestCase):
+    def test_rules_group_feedback_and_preserve_source_text(self):
+        rows = [
+            {"id": "A", "text": "The invoice has a duplicate charge"},
+            {"id": "B", "text": "I see a duplicate invoice charge"},
+            {"id": "C", "text": "The save button is confusing"},
+        ]
+        bundle = generate_tickets(rows, mode="rules")
+        billing = next(ticket for ticket in bundle.tickets if ticket.category == Category.BILLING)
+        self.assertEqual(billing.source_ids, ["A", "B"])
+        self.assertEqual([quote.quote for quote in billing.evidence], [rows[0]["text"], rows[1]["text"]])
+
+    def test_duplicate_feedback_ids_are_rejected(self):
+        with self.assertRaises(ValueError):
+            validate_feedback([{"id": "same", "text": "one"}, {"id": "same", "text": "two"}])
+
+    def test_overlapping_rules_abstain_to_other(self):
+        self.assertEqual(classify("I cannot sign in because the page is slow"), Category.OTHER)
+
+    def test_unknown_source_id_is_rejected(self):
+        records = validate_feedback([{"id": "A", "text": "The invoice has a duplicate charge"}])
+        bundle = TicketBundle(tickets=[TicketDraft(
+            title="Investigate billing",
+            problem_summary="A report mentions a billing issue.",
+            category=Category.BILLING,
+            source_ids=["MISSING"],
+            evidence=[EvidenceQuote(feedback_id="MISSING", quote="The invoice has a duplicate charge")],
+            acceptance_criteria=["Reproduce the report"],
+            missing_information=[],
+        )], unassigned_feedback_ids=[])
+        with self.assertRaisesRegex(ValueError, "invented a feedback ID"):
+            validate_bundle_against_sources(bundle, records)
+
+    def test_non_verbatim_evidence_is_rejected(self):
+        records = validate_feedback([{"id": "A", "text": "The invoice has a duplicate charge"}])
+        bundle = TicketBundle(tickets=[TicketDraft(
+            title="Investigate billing",
+            problem_summary="A report mentions a billing issue.",
+            category=Category.BILLING,
+            source_ids=["A"],
+            evidence=[EvidenceQuote(feedback_id="A", quote="The invoice has two duplicate charges")],
+            acceptance_criteria=["Reproduce the report"],
+            missing_information=[],
+        )], unassigned_feedback_ids=[])
+        with self.assertRaisesRegex(ValueError, "not verbatim"):
+            validate_bundle_against_sources(bundle, records)
+
+    def test_evaluation_metrics_match_hand_computed_example(self):
+        result = score(["billing", "billing", "bug"], ["billing", "other", "bug"])
+        self.assertEqual(result["accuracy"], 0.6667)
+        self.assertEqual(result["macro_f1_over_gold_categories"], 0.8333)
+
+    def test_llm_response_is_pydantic_validated_and_source_checked(self):
+        rows = [{"id": "A", "text": "The invoice has a duplicate charge"}]
+        response_text = json.dumps({
+            "tickets": [{
+                "title": "Investigate duplicate invoice charge",
+                "problem_summary": "The report describes a possible duplicate invoice charge.",
+                "category": "billing",
+                "source_ids": ["A"],
+                "evidence": [{"feedback_id": "A", "quote": rows[0]["text"]}],
+                "acceptance_criteria": ["Confirm the charge appears once in the invoice."],
+                "missing_information": [],
+            }],
+            "unassigned_feedback_ids": [],
+        })
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), patch("openai.OpenAI") as mock_openai:
+            mock_openai.return_value.responses.create.return_value = SimpleNamespace(output_text=response_text)
+            bundle = generate_tickets(rows, mode="llm")
+        self.assertEqual(bundle.tickets[0].source_ids, ["A"])
+        self.assertEqual(bundle.tickets[0].evidence[0].quote, rows[0]["text"])
+
+
+if __name__ == "__main__":
+    unittest.main()
