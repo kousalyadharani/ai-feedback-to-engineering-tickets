@@ -1,5 +1,8 @@
 [
-  {"id":"F-101","text":"Signing in is slow after the session expires."},
-  {"id":"F-102","text":"I cannot tell whether the invoice charge was applied."},
-  {"id":"F-103","text":"The save button is confusing."}
+  {"id":"DEMO-101","source":"app review","product_area":"account","text":"My password reset link expired and I cannot sign in."},
+  {"id":"DEMO-102","source":"support email","product_area":"billing","text":"The invoice shows a duplicate monthly charge."},
+  {"id":"DEMO-103","source":"in-app feedback","product_area":"settings","text":"I cannot find the button to change notification preferences."},
+  {"id":"DEMO-104","source":"support email","product_area":"mobile app","text":"The app crashes when I open the saved reports screen."},
+  {"id":"DEMO-105","source":"app review","product_area":"dashboard","text":"The dashboard takes 18 seconds to load after I apply a date filter."},
+  {"id":"DEMO-106","source":"feature request","product_area":"exports","text":"Please add an option to export a report as a spreadsheet."}
 ]
