@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 import streamlit as st
+from openai import APIConnectionError, AuthenticationError, OpenAIError, RateLimitError
 from pydantic import ValidationError
 
 from feedback_tickets import Category, generate_tickets, validate_feedback, validate_bundle_against_sources
@@ -131,6 +132,22 @@ with left:
                 st.session_state[f"reviewed_{index}"] = False
         except (ValidationError, ValueError, RuntimeError) as error:
             st.error(str(error))
+        except RateLimitError as error:
+            error_code = getattr(error, "code", None)
+            error_type = getattr(error, "type", None)
+            message = str(error).lower()
+            if error_code in {"insufficient_quota", "credit_balance_exhausted"} or error_type == "insufficient_quota" or "no credits remaining" in message:
+                st.error("The OpenAI API project has no credits remaining. Add API billing or credits, then retry. This attempt did not create new drafts.")
+            else:
+                st.error("The OpenAI API rate limit was reached. Wait and retry, or check the API project's limits.")
+        except AuthenticationError:
+            st.error("OpenAI rejected the API key. Check that the key is active and belongs to a project with model access.")
+        except APIConnectionError:
+            st.error("Could not connect to the OpenAI API. Check your internet connection and retry.")
+        except OpenAIError:
+            st.error("The OpenAI API request failed. Check the API project status and retry.")
+        except Exception:
+            st.error("Draft generation failed unexpectedly. Check the terminal for details, then retry.")
 
 with right:
     st.subheader("2. Review and edit drafts")
