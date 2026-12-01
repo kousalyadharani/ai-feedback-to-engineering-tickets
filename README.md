@@ -17,13 +17,17 @@ streamlit run streamlit_app.py
 
 The app opens in a browser and loads fictional examples. **Rules baseline** works without a key and makes no external API calls. To enable **LLM with structured output**, set `OPENAI_API_KEY` in the shell before starting Streamlit. Optionally set `OPENAI_MODEL` to a model available to your API project. The key is not entered into the UI or saved in this repository. LLM mode sends submitted feedback text to the configured model provider; use only data you are permitted to share.
 
-Example shell setup:
+For LLM mode, create a key in your OpenAI API project and enter it into the shell without saving it in the repository. In zsh, from the repository directory:
 
-```sh
-export OPENAI_API_KEY="your-key-in-your-local-shell"
+```zsh
+read -s "OPENAI_API_KEY?OpenAI API key (hidden): "
+echo
+export OPENAI_API_KEY
 export OPENAI_MODEL="gpt-4.1-mini"
 streamlit run streamlit_app.py
 ```
+
+The key is hidden while typing and remains available only to processes started from that shell session. Never commit it or paste it into the app UI.
 
 ## Workflow
 
