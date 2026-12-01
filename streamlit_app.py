@@ -96,7 +96,7 @@ with left:
         st.session_state.feedback_rows,
         num_rows="dynamic",
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
         column_config={
             "id": st.column_config.TextColumn("Source ID", required=True),
             "text": st.column_config.TextColumn("Customer wording", required=True, width="large"),
@@ -118,7 +118,7 @@ with left:
     else:
         st.caption("Rules baseline is deterministic and uses no external service.")
 
-    if st.button("Generate draft tickets", type="primary", use_container_width=True):
+    if st.button("Generate draft tickets", type="primary", width="stretch"):
         try:
             records = validate_feedback(edited)
             bundle = generate_tickets([record.model_dump() for record in records], mode="llm" if llm_mode else "rules")
@@ -164,8 +164,8 @@ with right:
         all_reviewed = len(reviewed) == len(drafts) and all(reviewed)
         if not all_reviewed:
             st.info("Review each draft above to enable export.")
-        st.download_button("Download reviewed drafts as JSON", json.dumps(payload, indent=2, ensure_ascii=False), file_name="feedback_ticket_drafts.json", mime="application/json", use_container_width=True, disabled=not all_reviewed)
-        st.download_button("Download ticket summary as CSV", csv_bytes(drafts), file_name="feedback_ticket_drafts.csv", mime="text/csv", use_container_width=True, disabled=not all_reviewed)
+        st.download_button("Download reviewed drafts as JSON", json.dumps(payload, indent=2, ensure_ascii=False), file_name="feedback_ticket_drafts.json", mime="application/json", width="stretch", disabled=not all_reviewed)
+        st.download_button("Download ticket summary as CSV", csv_bytes(drafts), file_name="feedback_ticket_drafts.csv", mime="text/csv", width="stretch", disabled=not all_reviewed)
     else:
         st.info("Generate drafts to see grouped issues, source evidence, acceptance criteria, and clarification questions here.")
 
