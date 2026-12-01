@@ -1,8 +1,11 @@
 import unittest
 import json
 import os
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+
+from streamlit.testing.v1 import AppTest
 
 from feedback_tickets import (
     Category,
@@ -88,6 +91,30 @@ class FeedbackTicketTests(unittest.TestCase):
             bundle = generate_tickets(rows, mode="llm")
         self.assertEqual(bundle.tickets[0].source_ids, ["A"])
         self.assertEqual(bundle.tickets[0].evidence[0].quote, rows[0]["text"])
+
+    def test_streamlit_rules_workflow_requires_review_before_exports(self):
+        app_path = Path(__file__).with_name("streamlit_app.py")
+        app = AppTest.from_file(str(app_path)).run(timeout=30)
+        self.assertEqual(len(app.exception), 0)
+        self.assertEqual(app.radio[0].value, "Rules baseline")
+
+        app.button[0].click().run(timeout=30)
+        self.assertEqual(len(app.exception), 0)
+        self.assertEqual([(item.label, item.value) for item in app.metric], [
+            ("Draft tickets", "6"),
+            ("Linked reports", "6"),
+            ("Generation", "Rules baseline"),
+        ])
+
+        exports = app.get("download_button")
+        self.assertEqual(len(exports), 2)
+        self.assertTrue(all(item.disabled for item in exports))
+
+        for checkbox in app.checkbox:
+            checkbox.set_value(True)
+        app.run(timeout=30)
+        self.assertEqual(len(app.exception), 0)
+        self.assertTrue(all(not item.disabled for item in app.get("download_button")))
 
 
 if __name__ == "__main__":
